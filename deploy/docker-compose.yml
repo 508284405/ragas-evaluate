@@ -1,0 +1,162 @@
+version: '3.8'
+
+services:
+  # Nacos服务器
+  nacos:
+    image: nacos/nacos-server:v2.2.3
+    container_name: nacos-server
+    environment:
+      - MODE=standalone
+      - SPRING_DATASOURCE_PLATFORM=mysql
+      - MYSQL_SERVICE_HOST=mysql
+      - MYSQL_SERVICE_DB_NAME=nacos_config
+      - MYSQL_SERVICE_PORT=3306
+      - MYSQL_SERVICE_USER=nacos
+      - MYSQL_SERVICE_PASSWORD=nacos123
+      - MYSQL_SERVICE_DB_PARAM=characterEncoding=utf8&connectTimeout=1000&socketTimeout=3000&autoReconnect=true&useSSL=false&allowPublicKeyRetrieval=true
+    ports:
+      - "8848:8848"
+      - "9848:9848"
+      - "9849:9849"
+    volumes:
+      - nacos-logs:/home/nacos/logs
+      - nacos-data:/home/nacos/data
+    depends_on:
+      - mysql
+    networks:
+      - ragas-network
+    restart: unless-stopped
+
+  # MySQL数据库
+  mysql:
+    image: mysql:8.0
+    container_name: ragas-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: nacos_config
+      MYSQL_USER: nacos
+      MYSQL_PASSWORD: nacos123
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./sql:/docker-entrypoint-initdb.d
+    networks:
+      - ragas-network
+    restart: unless-stopped
+    command: --default-authentication-plugin=mysql_native_password
+
+  # RagasEvaluate服务
+  ragas-eval:
+    build: ..
+    container_name: ragas-eval-service
+    environment:
+      # Nacos配置
+      - NACOS_SERVERS=nacos:8848
+      - NACOS_NAMESPACE=ragas-eval
+      - NACOS_GROUP=DEFAULT_GROUP
+      - NACOS_DATA_ID=ragas-eval-dev.yaml
+      - NACOS_USERNAME=
+      - NACOS_PASSWORD=
+      
+      # 服务配置
+      - SERVICE_NAME=ragas-eval-worker
+      - SERVICE_VERSION=1.0.0
+      - ENVIRONMENT=development
+      - HOST=0.0.0.0
+      - PORT=8088
+      
+      # 数据库配置
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MYSQL_USER=ragas_user_dev
+      - MYSQL_PASSWORD=ragas_password_dev
+      - MYSQL_DATABASE=ragas_eval_dev
+      
+      # Kafka配置
+      - KAFKA_SERVERS=kafka:9092
+      
+      # OpenAI配置
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      - RAGAS_API_KEY=${RAGAS_API_KEY:-dev_key_123}
+      
+      # OTLP配置
+      - OTLP_ENDPOINT=http://demo.naonao.site:4317
+    ports:
+      - "8088:8088"
+    volumes:
+      - ../logs:/var/log/ragas-eval
+    depends_on:
+      - nacos
+      - mysql
+      - kafka
+    networks:
+      - ragas-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8088/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Kafka服务器
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: ragas-kafka
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_JMX_PORT: 9101
+      KAFKA_JMX_HOSTNAME: localhost
+    ports:
+      - "9092:9092"
+      - "9101:9101"
+    depends_on:
+      - zookeeper
+    networks:
+      - ragas-network
+    restart: unless-stopped
+
+  # Zookeeper
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.0
+    container_name: ragas-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - ragas-network
+    restart: unless-stopped
+
+  # Redis缓存
+  redis:
+    image: redis:7-alpine
+    container_name: ragas-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - ragas-network
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+
+volumes:
+  nacos-logs:
+  nacos-data:
+  mysql-data:
+  redis-data:
+
+networks:
+  ragas-network:
+    driver: bridge

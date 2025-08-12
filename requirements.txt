@@ -1,0 +1,46 @@
+# FastAPI和服务器
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+pydantic==2.5.0
+
+# RAGAS评估框架
+ragas==0.1.0
+
+# Kafka支持
+kafka-python==2.0.2
+aiokafka==0.10.0
+
+# 数据库支持
+aiomysql==0.2.0
+sqlalchemy[asyncio]==2.0.23
+alembic==1.12.1
+
+# OTLP观测性
+opentelemetry-api==1.21.0
+opentelemetry-sdk==1.21.0
+opentelemetry-exporter-otlp==1.21.0
+opentelemetry-instrumentation-fastapi==0.42b0
+opentelemetry-instrumentation-sqlalchemy==0.42b0
+
+# LangChain集成（如果需要）
+langchain==0.0.350
+langchain-openai==0.0.2
+
+# 工具库
+numpy==1.24.3
+pandas==2.0.3
+python-multipart==0.0.6
+python-dotenv==1.0.0
+pyyaml==6.0.1
+httpx==0.25.2
+
+# Nacos配置中心集成
+nacos-sdk-python==0.1.12
+python-nacos==1.0.0
+
+# 开发工具
+pytest==7.4.3
+pytest-asyncio==0.21.1
+black==23.11.0
+isort==5.12.0
+flake8==6.1.0

@@ -1,0 +1,162 @@
+# RAG评估服务 - 开发环境配置
+# 命名空间: ragas-eval
+# 配置组: DEFAULT_GROUP
+# 配置文件: ragas-eval-dev.yaml
+
+# 服务基础配置
+service:
+  name: "ragas-eval-worker"
+  version: "1.0.0"
+  host: "0.0.0.0"
+  port: 8088
+  debug: true
+
+# Kafka配置
+kafka:
+  bootstrap_servers: "localhost:9092"
+  consumer:
+    group_id: "ragas-eval-consumer-dev"
+    auto_offset_reset: "latest"
+    enable_auto_commit: true
+    auto_commit_interval_ms: 1000
+  topics:
+    rag_events: "rag.events.dev"
+    rag_events_dlq: "rag.events.dlq.dev"
+    rag_eval_in: "rag.eval.in.dev"
+    rag_eval_in_dlq: "rag.eval.in.dlq.dev"
+
+# MySQL数据库配置
+database:
+  host: "localhost"
+  port: 3306
+  user: "ragas_user_dev"
+  password: "ragas_password_dev"
+  database: "ragas_eval_dev"
+  charset: "utf8mb4"
+  pool_size: 5
+  max_overflow: 10
+  pool_timeout: 30
+  pool_recycle: 3600
+
+# RAGAS评估配置
+ragas:
+  metrics:
+    - faithfulness
+    - answer_relevancy
+    - context_precision
+    - context_recall
+    - noise_sensitivity
+  
+  # LLM配置（用于RAGAS评估）
+  llm:
+    provider: "openai"
+    model: "gpt-3.5-turbo"
+    temperature: 0.0
+    max_tokens: 1000
+    api_base: "${OPENAI_BASE_URL:https://api.openai.com/v1}"
+    api_key: "${OPENAI_API_KEY}"
+  
+  # 嵌入模型配置
+  embeddings:
+    provider: "openai"
+    model: "text-embedding-ada-002"
+    api_base: "${OPENAI_BASE_URL:https://api.openai.com/v1}"
+    api_key: "${OPENAI_API_KEY}"
+
+# 评估阈值配置
+thresholds:
+  faithfulness: 0.80
+  answer_relevancy: 0.75
+  context_precision: 0.65
+  context_recall: 0.70
+  noise_sensitivity_max_variance: 0.15
+
+# 缓存配置
+cache:
+  enabled: true
+  ttl_seconds: 3600  # 1小时
+  max_size: 1000
+  
+# OTLP观测性配置
+otlp:
+  enabled: true
+  endpoint: "http://localhost:4317"
+  service_name: "ragas-eval-worker-dev"
+  service_version: "1.0.0"
+  environment: "development"
+  
+  # 指标配置
+  metrics:
+    export_interval_millis: 60000  # 60秒
+    enabled_metrics:
+      - "rag.eval.faithfulness"
+      - "rag.eval.answer_relevancy" 
+      - "rag.eval.context_precision"
+      - "rag.eval.context_recall"
+      - "rag.eval.noise_sensitivity"
+      - "rag.eval.processing_time"
+      - "rag.eval.items_processed"
+      - "rag.eval.cache_hits"
+      - "rag.eval.cache_misses"
+  
+  # 链路追踪配置
+  tracing:
+    enabled: true
+    sample_ratio: 0.5  # 50%采样
+    
+  # 日志配置
+  logging:
+    enabled: true
+    level: "DEBUG"
+
+# 任务调度配置
+scheduler:
+  enabled: true
+  jobs:
+    # 小时聚合任务
+    hourly_aggregation:
+      enabled: true
+      cron: "0 5 * * * *"  # 每小时5分执行
+      description: "小时级指标聚合"
+    
+    # 缓存清理任务
+    cache_cleanup:
+      enabled: true
+      cron: "0 0 2 * * *"  # 每天凌晨2点执行
+      description: "清理过期缓存"
+    
+    # 数据保留策略
+    data_retention:
+      enabled: true
+      cron: "0 0 3 * * 0"  # 每周日凌晨3点执行
+      description: "数据保留策略执行"
+      retention_days: 30
+
+# 性能配置
+performance:
+  max_concurrent_evaluations: 5
+  batch_size: 10
+  request_timeout_seconds: 60
+  max_request_size_mb: 5
+  
+# 安全配置
+security:
+  api_key_header: "X-API-Key"
+  api_key: "${RAGAS_API_KEY:dev_key_123}"
+  rate_limit:
+    enabled: true
+    requests_per_minute: 50
+    requests_per_hour: 500
+
+# 日志配置
+logging:
+  level: "DEBUG"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  handlers:
+    - type: "console"
+      level: "DEBUG"
+    - type: "file"
+      level: "DEBUG"
+      filename: "/var/log/ragas-eval/service-dev.log"
+      max_bytes: 10485760  # 10MB
+      backup_count: 3
